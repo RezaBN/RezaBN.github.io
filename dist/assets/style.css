@@ -50,3 +50,13 @@ html[lang=fa]{--sans:Vazirmatn,Tahoma,sans-serif;--serif:Vazirmatn,Tahoma,sans-s
   .project-report .project-art{min-width:0}
 }
 html[dir="rtl"] .project-number { left: auto; right: 20px; }
+
+/* On the Projects page, dates link to the initial commits. */
+.project-meta{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:5px 12px}
+.project-date{color:var(--green);font-size:12px;font-variant-numeric:tabular-nums;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:4px}
+.project-date:hover,.project-date:focus-visible{text-decoration-color:currentColor}
+html[lang=fa] .project-date{font-size:13px}
+.project-image.neighbors{background:#e3ebf0;color:#3f627b}
+.project-image.neighbors:hover{background:#dae5eb}
+.project-image.clusters{background:#f0eadf;color:#725635}
+.project-image.clusters:hover{background:#eae2d4}

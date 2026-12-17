@@ -21,15 +21,22 @@ for(const lang of ['en','fa']){
  const messages=JSON.parse(html.match(/<script type="application\/json" id="site-messages">([\s\S]*?)<\/script>/)[1]);
  const pubs=[...html.matchAll(/<article class="publication [^"]*" data-year="(\d+)" data-type="([^"]+)" data-search="([^"]+)"/g)].map(m=>new Element({year:m[1],type:m[2],search:decode(m[3])}));
  const filters=['all','journal','preprint'].map(typeFilter=>new Element({typeFilter}));
- const projectFilters=['all','research','reproduction'].map(projectFilter=>new Element({projectFilter}));
  const projectHtml=fs.readFileSync(path.join(root,'dist',prefix,'projects/index.html'),'utf8');
- const projects=[...projectHtml.matchAll(/<article [^>]*data-category="([^"]+)"/g)].map(m=>new Element({category:m[1]}));
  const data=JSON.parse(fs.readFileSync(path.join(root,'content/projects.json'),'utf8'));
- assert.deepEqual(projects.map(p=>p.dataset.category),data.map(p=>p.category));
- for (const p of data.filter(p=>p.report)) {
-   const card=projectHtml.split(`id="${p.id}"`)[1]?.split('</article>')[0];
-   assert.ok(card?.includes(`href="${p.url}"`),`Missing repository for ${p.id}`);
-   assert.ok(card.includes(`href="${prefix?'../../':'../'}assets/${p.report}"`),`Missing report for ${p.id}`);
+ const expected=[...data].sort((a,b)=>Date.parse(b.firstCommit.date)-Date.parse(a.firstCommit.date));
+ const projectFilters=[...projectHtml.matchAll(/data-project-filter="([^"]+)"/g)].map(m=>new Element({projectFilter:m[1]}));
+ assert.deepEqual(new Set(projectFilters.map(el=>el.dataset.projectFilter)),new Set(['all',...data.map(p=>p.category)]));
+ const cards=[...projectHtml.matchAll(/<article [^>]*data-category="([^"]+)" id="([^"]+)"[^>]*>([\s\S]*?)<\/article>/g)];
+ const projects=cards.map(([,category,id])=>new Element({category,id}));
+ assert.deepEqual(projects.map(p=>p.dataset.id),expected.map(p=>p.id),'Newest GitHub commits first');
+ for (const [index,[,category,id,card]] of cards.entries()) {
+   const p=expected[index];
+   assert.equal(category,p.category);
+   assert.ok(card.includes(`href="${p.url}"`),`Missing repository for ${id}`);
+   assert.ok(card.includes(`href="${p.url}/commit/${p.firstCommit.sha}"`),`Missing initial commit for ${id}`);
+   assert.ok(card.includes(`<time datetime="${p.firstCommit.date}">`),`Missing date for ${id}`);
+   if (p.report) assert.ok(card.includes(`href="${prefix?'../../':'../'}assets/${p.report}"`),`Missing report for ${id}`);
+   if (p.doi) assert.ok(card.includes(`href="https://doi.org/${p.doi}"`),`Missing paper for ${id}`);
  }
  const search=new Element(),year=new Element(),counter=new Element(),empty=new Element(),reset=new Element(),menu=new Element(),nav=new Element(),projectCount=new Element();
  year.value='all';menu.setAttribute('aria-expanded','false');
@@ -53,16 +60,17 @@ for(const lang of ['en','fa']){
  filters[2].click();assert.equal(visible().length,1);assert.equal(visible()[0].dataset.type,'preprint');
  filters[0].click();year.value='2024';year.events.change();assert.equal(visible().length,2);
  assert.equal(counter.textContent,messages.showPubs.replace('{n}',lang==='fa'?'۲':'2'));
- for (const filter of [projectFilters[1],projectFilters[2],projectFilters[0]]) {
+ for (const filter of [...projectFilters.slice(1),projectFilters[0]]) {
    filter.click();
    const type=filter.dataset.projectFilter;
-   const count=data.filter(p=>type==='all'||p.category===type).length;
-   assert.equal(projects.filter(p=>!p.hidden).length,count);
+   const visibleIds=expected.filter(p=>type==='all'||p.category===type).map(p=>p.id);
+   assert.deepEqual(projects.filter(p=>!p.hidden).map(p=>p.dataset.id),visibleIds);
+   const count=visibleIds.length;
    const digits=String(count).replace(/\d/g,d=>lang==='fa'?'۰۱۲۳۴۵۶۷۸۹'[d]:d);
    assert.equal(projectCount.textContent,messages.showProjects.replace('{n}',digits));
  }
  menu.click();assert.equal(menu.getAttribute('aria-expanded'),'true');assert.equal(menu.getAttribute('aria-label'),messages.closeMenu);
  menu.click();assert.equal(menu.getAttribute('aria-label'),messages.openMenu);
  await copy.click();assert.equal(copied,code.textContent);assert.equal(copy.textContent,messages.copied);assert.equal(status.textContent,messages.copiedStatus);
- console.log(`PASS ${lang}: bilingual search, digits, combined filters, reset, counters, project filters, menu, citation copy.`);
+ console.log(`PASS ${lang}: bilingual search, digits, combined filters, reset, counters, project dates, chronological filters, links, menu, citation copy.`);
 }

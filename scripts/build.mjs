@@ -29,6 +29,25 @@ function graph(kind='hero', t) {
       <path d="M64 24H85V30H101V40H123V47H145V55H158V65H185V71H202V81H245V89H257V96H295V104H315V112H336M136 43V51M224 77V85M278 92V100" stroke="#a16445"/>
     </g>
   </svg>`;
+  if (kind === 'neighbors') {
+    const samples = [[81,40],[114,93],[92,120],[146,28],[128,64],[155,133],[184,18],[213,142],[272,44],[295,101],[318,64],[262,126]];
+    const nearest = [[175,55],[219,50],[231,95],[175,110],[148,82]];
+    return `<svg viewBox="0 0 400 160" class="project-art" aria-hidden="true" fill="none" stroke="currentColor">
+      <circle cx="200" cy="80" r="56" stroke-dasharray="3 5" opacity=".55"/>
+      <g opacity=".55">${nearest.map(([x,y])=>`<path d="M200 80 L${x} ${y}"/>`).join('')}</g>
+      <g fill="currentColor" stroke="none">${[...samples,...nearest].map(([x,y],i)=>`<circle cx="${x}" cy="${y}" r="${i<samples.length?4:5}" opacity="${i < samples.length ? 0.48 : 1}"/>`).join('')}</g>
+      <path d="M200 71l9 9-9 9-9-9Z" fill="#ae613c" stroke="none"/>
+    </svg>`;
+  }
+  if (kind === 'clusters') {
+    const offsets = [[-30,-3],[-16,-15],[-10,9],[4,-17],[21,-9],[16,10],[0,20],[31,3]];
+    return `<svg viewBox="0 0 400 160" class="project-art" aria-hidden="true" fill="none" stroke="currentColor">
+      ${[[104,91,-28],[198,49,12],[290,100,30]].map(([x,y,a],i)=>`<g transform="translate(${x} ${y}) rotate(${a})" color="${['#35705d','#955b35','#456883'][i]}">
+      <ellipse rx="52" ry="35" stroke="currentColor" opacity=".55"/>
+      <g fill="currentColor" stroke="none">${offsets.map(([u,v],j)=>`<circle cx="${u}" cy="${v}" r="${3+j%3}" opacity="${.55+(i+j)%3*.2}"/>`).join('')}</g>
+      <path d="M-5 0H5M0-5V5" stroke="currentColor" stroke-width="2.2"/></g>`).join('')}
+    </svg>`;
+  }
   if (kind === 'matrix') return `<svg viewBox="0 0 400 160" class="project-art" aria-hidden="true"><g fill="currentColor">${Array.from({length:32},(_,i)=>`<rect x="${69+(i%8)*34}" y="${24+Math.floor(i/8)*30}" width="23" height="20" rx="3" opacity="${[.12,.3,.6,.85][(i*3+Math.floor(i/8))%4]}"/>`).join('')}</g></svg>`;
   if (kind === 'layers') return '<svg viewBox="0 0 400 160" class="project-art" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.3"><path d="m125 35 75-24 75 24-75 24Z"/><path d="m125 60 75-24 75 24-75 24Z" opacity=".7"/><path d="m125 85 75-24 75 24-75 24Z" opacity=".5"/><path d="m125 110 75-24 75 24-75 24Z" opacity=".3"/></g><circle cx="200" cy="143" r="4" fill="currentColor"/></svg>';
   if (kind === 'alignment') return '<svg viewBox="0 0 400 160" class="project-art" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.2"><ellipse cx="142" cy="80" rx="65" ry="44" transform="rotate(-25 142 80)"/><ellipse cx="258" cy="80" rx="65" ry="44" transform="rotate(25 258 80)"/><path d="M107 58c48 61 130-39 184 47M109 99c42-69 135 40 180-44" opacity=".5"/></g><g fill="currentColor"><circle cx="142" cy="80" r="5"/><circle cx="258" cy="80" r="5"/></g></svg>';
@@ -92,6 +111,11 @@ for (const kind of ['research','projects','papers']) {
   const records = kind === 'research' ? site.research : kind === 'projects' ? projects : publications;
   for (const record of records) if (!locales.fa[kind][record.id]) throw Error(`Missing Farsi ${kind}: ${record.id}`);
 }
+for (const p of projects) {
+  if (!Number.isFinite(Date.parse(p.firstCommit?.date)) || !/^[a-f0-9]{40}$/.test(p.firstCommit?.sha)) {
+    throw Error(`Missing or invalid first commit for ${p.id}`);
+  }
+}
 const postKeys = allPosts.map(p => `${p.lang}/${p.slug}`);
 if (new Set(postKeys).size !== postKeys.length) throw Error('Duplicate blog slug within a language');
 if (locales.fa.manuscripts.length !== site.manuscripts.length) throw Error('Missing manuscript translations');
@@ -115,6 +139,10 @@ function buildLocale(lang) {
   const location = loc.location || site.location;
   const localeResearch = site.research.map(r => ({...r,...loc.research?.[r.id]}));
   const localeProjects = projects.map(p => ({...p,...loc.projects?.[p.id]}));
+  // The homepage keeps its curated order. Only the Projects page uses commit dates.
+  const byDate = [...localeProjects].sort((a,b) => Date.parse(b.firstCommit.date) - Date.parse(a.firstCommit.date));
+  const projectDate = new Intl.DateTimeFormat(fa ? 'fa-IR-u-ca-gregory' : 'en-GB',
+    {day:'numeric', month:'long', year:'numeric', timeZone:'UTC'});
   const localeManuscripts = site.manuscripts.map((m,i) => ({...m,...loc.manuscripts?.[i]}));
   const posts = allPosts.filter(p => p.lang === lang);
   const n = value => String(value).replace(/\d/g,d => fa ? '۰۱۲۳۴۵۶۷۸۹'[Number(d)] : d);
@@ -134,13 +162,24 @@ function buildLocale(lang) {
     return `<article class="publication ${compact?'compact':''}" data-year="${p.year}" data-type="${p.type}" data-search="${e(search)}" id="${p.id}"><div class="pub-year">${n(p.year)}<span>${t(p.type==='preprint'?'preprint':'journal')}</span></div><div class="pub-main">${translated?`<p class="translated-title" lang="fa" dir="rtl">${e(translated.title)}</p>`:''}<h3 lang="en" dir="ltr"><a href="https://doi.org/${e(p.doi)}" target="_blank" rel="noopener noreferrer">${e(p.title)}</a></h3><p class="authors" lang="en" dir="ltr">${e(p.authors).replace('Barzegar Nozari, R.','<strong>Barzegar Nozari, R.</strong>')}</p><p class="venue" lang="en" dir="ltr">${e(venue)}</p><div class="pub-links">${external('https://doi.org/'+p.doi,t('readPaper'))}${p.code?external(p.code,t('code')):''}${compact?'':`<details class="citation"><summary><bdi dir="ltr">BibTeX</bdi></summary><div class="citation-content"><button class="copy-citation small-button" type="button">${t('copyCitation')}</button><pre lang="en" dir="ltr"><code>${e(bibtex(p))}</code></pre><span class="copy-status sr-only" aria-live="polite"></span></div></details>`}</div></div></article>`;
   }
 
-  function project(p, prefix) {
+  function project(p, prefix, showDate=false) {
+    const type = `<span class="project-type">${e(p.kind)}</span>`;
+    let meta = type;
+    if (showDate) {
+      const {date, sha} = p.firstCommit;
+      const label = projectDate.format(new Date(date));
+      const commit = `<a class="project-date" href="${e(p.url)}/commit/${e(sha)}" target="_blank" rel="noopener noreferrer" aria-label="${e(p.title)} — ${t('firstCommit')} · ${e(label)}"><time datetime="${e(date)}">${e(label)}</time></a>`;
+      meta = `<div class="project-meta">${type}${commit}</div>`;
+    }
+    const paperLabel = p.paperPublished
+      ? t('publishedPaper', {date:projectDate.format(new Date(p.paperPublished))})
+      : t('relatedPaper');
     const report = p.report
       ? `<a class="button" href="${e(prefix+'assets/'+p.report)}" type="application/pdf" hreflang="en" target="_blank" rel="noopener noreferrer">${t('readReport')}${northeast}</a>`
       : '';
     const actions = report + external(p.url,t(p.report?'fullProject':'viewRepository'))
-      + (p.doi ? external('https://doi.org/'+p.doi,t('relatedPaper')) : '');
-    return `<article class="project${p.report?' project-report':''}" data-category="${p.category}"${p.report?` id="${e(p.id)}"`:''}><a class="project-image ${p.motif}" href="${e(p.url)}" target="_blank" rel="noopener noreferrer" aria-label="${e(p.title)} — ${t('repository')}">${graph(p.motif,t)}<span class="project-number" dir="ltr" lang="en">${e(p.language)}</span><span class="project-open">${northeast}</span></a><div class="project-info"><span class="project-type">${e(p.kind)}</span><h3><a href="${e(p.url)}" target="_blank" rel="noopener noreferrer">${english(p.title)} <span>${e(p.subtitle)}</span></a></h3><p>${e(p.description)}</p>${p.attribution?`<p class="attribution">${e(p.attribution)}</p>`:''}<div class="pub-links">${actions}</div></div></article>`;
+      + (p.doi ? external('https://doi.org/'+p.doi,paperLabel) : '');
+    return `<article class="project${p.report?' project-report':''}" data-category="${p.category}"${showDate?` id="${e(p.id)}"`:''}><a class="project-image ${p.motif}" href="${e(p.url)}" target="_blank" rel="noopener noreferrer" aria-label="${e(p.title)} — ${t('repository')}">${graph(p.motif,t)}<span class="project-number" dir="ltr" lang="en">${e(p.language)}</span><span class="project-open">${northeast}</span></a><div class="project-info">${meta}<h3><a href="${e(p.url)}" target="_blank" rel="noopener noreferrer">${english(p.title)} <span>${e(p.subtitle)}</span></a></h3><p>${e(p.description)}</p>${p.attribution?`<p class="attribution">${e(p.attribution)}</p>`:''}<div class="pub-links">${actions}</div></div></article>`;
   }
 
   function blogCard(p,prefix) {
@@ -194,7 +233,7 @@ function buildLocale(lang) {
 
   const pubPage = `${intro('publications','pubTitle',t('pubDescription',{journals:n(journalCount),preprints:n(preprintCount)}))}<section class="container section-bottom"><div class="publication-tools"><div class="filters" role="group" aria-label="${t('pubType')}">${[['all','all',publications.length],['journal','journalArticles',journalCount],['preprint','preprint',preprintCount]].map(([type,label,count],i)=>`<button type="button" class="filter${i?'':' active'}" data-type-filter="${type}" aria-pressed="${!i}">${t(label)} <span>${n(count)}</span></button>`).join('')}</div><a class="text-link" href="${subAssets}publications.bib" download>${t('downloadBib')}</a></div><div class="search-row"><label class="search-field"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><span class="sr-only">${t('searchPubs')}</span><input id="publication-search" type="search" dir="auto" placeholder="${t('searchPlaceholder')}" autocomplete="off"></label><label class="year-field"><span class="sr-only">${t('pubYear')}</span><select id="publication-year"><option value="all">${t('allYears')}</option>${[...new Set(publications.map(p=>p.year))].map(y=>`<option value="${y}">${n(y)}</option>`).join('')}</select></label></div><p id="publication-count" class="results-count" aria-live="polite">${t('showPubs',{n:n(publications.length)})}</p><div class="publication-list filterable-publications">${publications.map(p=>publication(p)).join('')}</div><div class="empty-state" id="no-publications" hidden><h2>${t('noPubs')}</h2><p>${t('tryKeywords')}</p><button type="button" class="small-button" id="reset-publications">${t('clearFilters')}</button></div><div class="page-note"><p>${t('ongoingWork')}</p><a class="text-link" href="../research/#current-manuscripts">${t('currentResearch')}${arrow}</a></div></section>`;
 
-  const projectsPage = `${intro('codeProjects','projectTitle',t('projectDescription'))}<section class="container section-bottom"><div class="project-tools"><div class="filters" role="group" aria-label="${t('projectType')}">${[['all','allProjects'],['research','researchSoftware'],['reproduction','reproductions']].map(([value,label],i)=>`<button type="button" class="filter${i?'':' active'}" data-project-filter="${value}" aria-pressed="${!i}">${t(label)}${i?'':` <span>${n(projects.length)}</span>`}</button>`).join('')}</div>${external(site.links.GitHub,t('viewGithub'))}</div><p class="sr-only" id="project-count" aria-live="polite">${t('showProjects',{n:n(projects.length)})}</p><div class="project-grid">${localeProjects.map(p=>project(p,subAssets)).join('')}</div></section>`;
+  const projectsPage = `${intro('codeProjects','projectTitle',t('projectDescription'))}<section class="container section-bottom"><div class="project-tools"><div class="filters" role="group" aria-label="${t('projectType')}">${[['all','allProjects'],['research','researchSoftware'],['reproduction','reproductions'],['coursework','coursework']].map(([value,label],i)=>`<button type="button" class="filter${i?'':' active'}" data-project-filter="${value}" aria-pressed="${!i}">${t(label)}${i?'':` <span>${n(projects.length)}</span>`}</button>`).join('')}</div>${external(site.links.GitHub,t('viewGithub'))}</div><p class="sr-only" id="project-count" aria-live="polite">${t('showProjects',{n:n(projects.length)})}</p><div class="project-grid">${byDate.map(p=>project(p,subAssets,true)).join('')}</div></section>`;
 
   const blog = `${intro('notebook','blogTitle',t('blogDescription'))}<section class="container blog-index section-bottom"><div class="blog-index-header"><p>${t('noteCount',{n:n(posts.length)})}</p><a class="text-link" href="../feed.xml">${t('subscribe')}${northeast}</a></div><div class="blog-list">${posts.map(p=>blogCard(p,'../')).join('')}</div></section>`;
 
