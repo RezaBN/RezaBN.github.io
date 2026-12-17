@@ -49,3 +49,4 @@ html[lang=fa]{--sans:Vazirmatn,Tahoma,sans-serif;--serif:Vazirmatn,Tahoma,sans-s
   .project-report .project-image{display:flex;align-items:center;align-self:stretch;min-height:232px}
   .project-report .project-art{min-width:0}
 }
+html[dir="rtl"] .project-number { left: auto; right: 20px; }
