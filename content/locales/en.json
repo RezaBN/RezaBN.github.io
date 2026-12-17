@@ -56,6 +56,8 @@
     "selectStatus": "Citation selected. Use your browser’s copy command.",
     "repository": "repository",
     "viewRepository": "View repository",
+    "readReport": "Read report (PDF)",
+    "fullProject": "Full project on GitHub",
     "relatedPaper": "Related paper",
     "readNote": "Read the note",
     "minutes": "{n} min read",

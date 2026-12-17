@@ -36,3 +36,16 @@ html[lang=fa]{--sans:Vazirmatn,Tahoma,sans-serif;--serif:Vazirmatn,Tahoma,sans-s
 @media(min-width:1081px) and (max-width:1200px){.brand-logo{width:82px;height:41px}.brand{gap:10px}}
 @media(max-width:700px){.brand-logo{width:84px;height:42px}.brand{gap:10px}.about-logo{width:225px;max-width:calc(100% - 36px);max-height:112px;margin-bottom:16px}}
 @media(max-width:560px){.site-header .brand-name{display:none}.brand-logo{width:100px;height:50px}.header-inner{gap:12px}}
+
+/* Keep the report and the code together above the two-column project list. */
+.project-image.survival{background:#deebe6;color:#28594f}
+.project-image.survival:hover{background:#d6e6e0}
+.project-report .pub-links{align-items:center;gap:8px 20px;margin-top:16px}
+.project-report .pub-links .button{min-height:40px;gap:10px;padding:9px 15px;font-size:12px}
+.project-report .pub-links .text-link{font-size:12px}
+@media screen and (min-width:701px){
+  .project-report{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:center;gap:30px}
+  .project-report .project-info{padding-top:0}
+  .project-report .project-image{display:flex;align-items:center;align-self:stretch;min-height:232px}
+  .project-report .project-art{min-width:0}
+}
